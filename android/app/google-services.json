@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1067670805508",
+    "project_id": "tenentappflutter",
+    "storage_bucket": "tenentappflutter.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1067670805508:android:e61735d816ec4fb29b6951",
+        "android_client_info": {
+          "package_name": "com.company.tenantApp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC91qAyx1QLSHvcZ2lFVPmth5mkh3pFZwk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1067670805508:android:27114b464425cda19b6951",
+        "android_client_info": {
+          "package_name": "com.example.tenantapp_flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC91qAyx1QLSHvcZ2lFVPmth5mkh3pFZwk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
