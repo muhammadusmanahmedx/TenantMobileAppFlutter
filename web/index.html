@@ -23,16 +23,34 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="tenantapp_flutter">
+  <meta name="apple-mobile-web-app-title" content="Hostelized">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>tenantapp_flutter</title>
+  <title>Hostelized</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-storage-compat.js"></script>
 </head>
 <body>
+  <script>
+    // Initialize Firebase before Flutter loads
+    var firebaseConfig = {
+      apiKey: "AIzaSyCiZr5vi6Yljk7pR8JUvy2ilufdScykFfY",
+      authDomain: "tenant-d676c.firebaseapp.com",
+      projectId: "tenant-d676c",
+      storageBucket: "tenant-d676c.firebasestorage.app",
+      messagingSenderId: "1060866254372",
+      appId: "1:1060866254372:web:99aa46f410f0b6c2b99ab1"
+    };
+    firebase.initializeApp(firebaseConfig);
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

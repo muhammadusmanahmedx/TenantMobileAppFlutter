@@ -1,7 +1,29 @@
 import 'package:flutter/material.dart';
+import '../models/mess_menu.dart';
+import '../services/data_cache_service.dart';
 
-class WeeklyMenuScreen extends StatelessWidget {
+class WeeklyMenuScreen extends StatefulWidget {
   const WeeklyMenuScreen({super.key});
+
+  @override
+  State<WeeklyMenuScreen> createState() => _WeeklyMenuScreenState();
+}
+
+class _WeeklyMenuScreenState extends State<WeeklyMenuScreen> {
+  final DataCacheService _cache = DataCacheService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenu();
+  }
+
+  Future<void> _loadMenu() async {
+    if (!_cache.isMessMenuLoaded) {
+      await _cache.fetchMessMenu();
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,168 +60,149 @@ class WeeklyMenuScreen extends StatelessWidget {
         ),
         centerTitle: false,
       ),
-      body: SingleChildScrollView(
-        scrollDirection: Axis.vertical,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.all(20.0),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xff003d5c), width: 1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: DataTable(
-              headingRowColor: MaterialStateProperty.all(
-                const Color(0xff003d5c).withOpacity(0.1),
+      body: !_cache.isMessMenuLoaded
+          ? const Center(
+              child: CircularProgressIndicator(color: Color(0xff003d5c)),
+            )
+          : _cache.weeklyMenu.isEmpty
+              ? const Center(
+                  child: Text(
+                    'No menu available',
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: _cache.weeklyMenu
+                        .map((menu) => _buildDayCard(menu))
+                        .toList(),
+                  ),
+                ),
+    );
+  }
+
+  Widget _buildDayCard(MessMenu menu) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xff003d5c), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Day Header
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: Color(0xff003d5c),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(14),
+                topRight: Radius.circular(14),
               ),
-              dataRowColor: MaterialStateProperty.resolveWith<Color>((
-                Set<MaterialState> states,
-              ) {
-                if (states.contains(MaterialState.selected)) {
-                  return const Color(0xff003d5c).withOpacity(0.08);
-                }
-                return Colors.white;
-              }),
-              dividerThickness: 1,
-              columns: const [
-                DataColumn(
-                  label: Text(
-                    'Day',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xff003d5c),
-                      fontSize: 16,
-                    ),
-                  ),
+            ),
+            child: Text(
+              menu.day.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          // Meals
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildMealSection(
+                  'BREAKFAST',
+                  menu.breakfast,
+                  menu.breakfastTime,
+                  Icons.free_breakfast,
                 ),
-                DataColumn(
-                  label: Text(
-                    'Breakfast',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xff003d5c),
-                      fontSize: 16,
-                    ),
-                  ),
+                const Divider(height: 24, thickness: 1),
+                _buildMealSection(
+                  'LUNCH',
+                  menu.lunch,
+                  menu.lunchTime,
+                  Icons.lunch_dining,
                 ),
-                DataColumn(
-                  label: Text(
-                    'Lunch',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xff003d5c),
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Dinner',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xff003d5c),
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-              ],
-              rows: const [
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Monday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Aloo Paratha\nChai, Dahi')),
-                    DataCell(Text('Rajma, Rice\nRoti, Salad')),
-                    DataCell(Text('Dal, Mix Veg\nRice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Tuesday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Poha\nChai, Fruits')),
-                    DataCell(Text('Chole, Rice\nRoti, Salad')),
-                    DataCell(Text('Paneer, Roti\nRice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Wednesday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Upma\nChutney, Chai')),
-                    DataCell(Text('Kadhi, Rice\nRoti, Salad')),
-                    DataCell(Text('Aloo Gobi\nRoti, Rice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Thursday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Idli, Sambar\nChutney')),
-                    DataCell(Text('Dal Makhani\nRice, Roti, Salad')),
-                    DataCell(Text('Bhindi, Roti\nRice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Friday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Paratha\nChai, Curd')),
-                    DataCell(Text('Sambar, Rice\nRoti, Salad')),
-                    DataCell(Text('Chana Masala\nRoti, Rice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Saturday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Dosa, Sambar\nChutney')),
-                    DataCell(Text('Baingan Bharta\nRice, Roti, Salad')),
-                    DataCell(Text('Matar Paneer\nRoti, Rice, Salad')),
-                  ],
-                ),
-                DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        'Sunday',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    DataCell(Text('Chole Bhature\nChai, Fruits')),
-                    DataCell(Text('Dal Fry, Rice\nRoti, Salad')),
-                    DataCell(Text('Kofta, Roti\nRice, Salad')),
-                  ],
+                const Divider(height: 24, thickness: 1),
+                _buildMealSection(
+                  'DINNER',
+                  menu.dinner,
+                  menu.dinnerTime,
+                  Icons.dinner_dining,
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildMealSection(
+    String mealName,
+    String items,
+    String time,
+    IconData icon,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: const Color(0xff003d5c), size: 20),
+            const SizedBox(width: 8),
+            Text(
+              mealName,
+              style: const TextStyle(
+                color: Color(0xff003d5c),
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xff003d5c).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                time,
+                style: const TextStyle(
+                  color: Color(0xff003d5c),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          items,
+          style: const TextStyle(
+            color: Colors.black87,
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'dart:typed_data';
 
 class RegisterStep2 extends StatefulWidget {
   final TextEditingController contactController;
@@ -8,7 +10,16 @@ class RegisterStep2 extends StatefulWidget {
   final TextEditingController emergencyNameController;
   final TextEditingController emergencyRelationshipController;
   final VoidCallback onBack;
-  final VoidCallback onComplete;
+  final Function(dynamic profileImage, dynamic cnicFront, dynamic cnicBack)
+  onComplete;
+  // Callbacks to notify parent immediately when images change so parent can persist them
+  final void Function(dynamic profileImage)? onProfileImageChanged;
+  final void Function(dynamic cnicFront)? onCnicFrontImageChanged;
+  final void Function(dynamic cnicBack)? onCnicBackImageChanged;
+  final dynamic profileImage;
+  final dynamic cnicFrontImage;
+  final dynamic cnicBackImage;
+  final bool isLoading; // Add isLoading flag
 
   const RegisterStep2({
     super.key,
@@ -18,6 +29,13 @@ class RegisterStep2 extends StatefulWidget {
     required this.emergencyRelationshipController,
     required this.onBack,
     required this.onComplete,
+    this.onProfileImageChanged,
+    this.onCnicFrontImageChanged,
+    this.onCnicBackImageChanged,
+    this.profileImage,
+    this.cnicFrontImage,
+    this.cnicBackImage,
+    required this.isLoading, // Initialize isLoading
   });
 
   @override
@@ -27,14 +45,26 @@ class RegisterStep2 extends StatefulWidget {
 
 class _RegisterStep2State extends State<RegisterStep2> {
   final ImagePicker _picker = ImagePicker();
-  File? _profileImage;
-  File? _cnicFrontImage;
-  File? _cnicBackImage;
+  dynamic _profileImage;
+  dynamic _cnicFrontImage;
+  dynamic _cnicBackImage;
+  // Image validation errors
+  String? _profileError;
+  String? _cnicFrontError;
+  String? _cnicBackError;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileImage = widget.profileImage;
+    _cnicFrontImage = widget.cnicFrontImage;
+    _cnicBackImage = widget.cnicBackImage;
+  }
 
   Future<void> _pickImageFromCamera(String imageType) async {
     try {
       final XFile? image = await _picker.pickImage(
-        source: ImageSource.camera,
+        source: kIsWeb ? ImageSource.gallery : ImageSource.camera,
         imageQuality: 80,
       );
 
@@ -42,16 +72,33 @@ class _RegisterStep2State extends State<RegisterStep2> {
         setState(() {
           switch (imageType) {
             case 'profile':
-              _profileImage = File(image.path);
+              _profileImage = kIsWeb ? image : File(image.path);
+              _profileError = null;
               break;
             case 'cnicFront':
-              _cnicFrontImage = File(image.path);
+              _cnicFrontImage = kIsWeb ? image : File(image.path);
+              _cnicFrontError = null;
               break;
             case 'cnicBack':
-              _cnicBackImage = File(image.path);
+              _cnicBackImage = kIsWeb ? image : File(image.path);
+              _cnicBackError = null;
               break;
           }
         });
+        // Notify parent immediately so it can persist the picked image
+        if (imageType == 'profile') {
+          if (widget.onProfileImageChanged != null) {
+            widget.onProfileImageChanged!(_profileImage);
+          }
+        } else if (imageType == 'cnicFront') {
+          if (widget.onCnicFrontImageChanged != null) {
+            widget.onCnicFrontImageChanged!(_cnicFrontImage);
+          }
+        } else if (imageType == 'cnicBack') {
+          if (widget.onCnicBackImageChanged != null) {
+            widget.onCnicBackImageChanged!(_cnicBackImage);
+          }
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -106,19 +153,65 @@ class _RegisterStep2State extends State<RegisterStep2> {
                           const SizedBox(height: 8),
                           GestureDetector(
                             onTap: () => _pickImageFromCamera('profile'),
-                            child: CircleAvatar(
-                              radius: 32,
-                              backgroundColor: Colors.grey[300],
-                              backgroundImage: _profileImage != null
-                                  ? FileImage(_profileImage!)
-                                  : null,
-                              child: _profileImage == null
-                                  ? const Icon(
-                                      Icons.camera_alt,
-                                      color: Color(0xff003d5c),
-                                      size: 28,
-                                    )
-                                  : null,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: _profileError != null
+                                    ? Border.all(color: Colors.red, width: 2)
+                                    : null,
+                              ),
+                              child: kIsWeb
+                                  ? (_profileImage != null
+                                        ? FutureBuilder<Uint8List>(
+                                            future: _profileImage.readAsBytes(),
+                                            builder: (context, snapshot) {
+                                              if (snapshot.hasData &&
+                                                  snapshot.data != null) {
+                                                return CircleAvatar(
+                                                  radius: 32,
+                                                  backgroundColor:
+                                                      Colors.grey[300],
+                                                  backgroundImage: MemoryImage(
+                                                    snapshot.data!,
+                                                  ),
+                                                );
+                                              }
+                                              return CircleAvatar(
+                                                radius: 32,
+                                                backgroundColor:
+                                                    Colors.grey[300],
+                                                child: const Icon(
+                                                  Icons.camera_alt,
+                                                  color: Color(0xff003d5c),
+                                                  size: 28,
+                                                ),
+                                              );
+                                            },
+                                          )
+                                        : CircleAvatar(
+                                            radius: 32,
+                                            backgroundColor: Colors.grey[300],
+                                            child: const Icon(
+                                              Icons.camera_alt,
+                                              color: Color(0xff003d5c),
+                                              size: 28,
+                                            ),
+                                          ))
+                                  : CircleAvatar(
+                                      radius: 32,
+                                      backgroundColor: Colors.grey[300],
+                                      backgroundImage: _profileImage != null
+                                          ? FileImage(_profileImage)
+                                          : null,
+                                      child: _profileImage == null
+                                          ? const Icon(
+                                              Icons.camera_alt,
+                                              color: Color(0xff003d5c),
+                                              size: 28,
+                                            )
+                                          : null,
+                                    ),
                             ),
                           ),
                         ],
@@ -142,13 +235,38 @@ class _RegisterStep2State extends State<RegisterStep2> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          if (_cnicFrontImage != null)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: Icon(
-                                Icons.check_circle,
-                                color: Colors.green,
-                                size: 20,
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: _cnicFrontImage != null
+                                  ? Colors.transparent
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              border: _cnicFrontError != null
+                                  ? Border.all(color: Colors.red, width: 1.5)
+                                  : null,
+                            ),
+                            child: _cnicFrontImage != null
+                                ? const Padding(
+                                    padding: EdgeInsets.only(top: 8),
+                                    child: Icon(
+                                      Icons.check_circle,
+                                      color: Colors.green,
+                                      size: 20,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          if (_cnicFrontError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                _cnicFrontError!,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                         ],
@@ -187,13 +305,38 @@ class _RegisterStep2State extends State<RegisterStep2> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          if (_cnicBackImage != null)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: Icon(
-                                Icons.check_circle,
-                                color: Colors.green,
-                                size: 20,
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: _cnicBackImage != null
+                                  ? Colors.transparent
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              border: _cnicBackError != null
+                                  ? Border.all(color: Colors.red, width: 1.5)
+                                  : null,
+                            ),
+                            child: _cnicBackImage != null
+                                ? const Padding(
+                                    padding: EdgeInsets.only(top: 8),
+                                    child: Icon(
+                                      Icons.check_circle,
+                                      color: Colors.green,
+                                      size: 20,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          if (_cnicBackError != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                _cnicBackError!,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                         ],
@@ -333,7 +476,40 @@ class _RegisterStep2State extends State<RegisterStep2> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: widget.onComplete,
+              onPressed: (widget.isLoading)
+                  ? null
+                  : () {
+                      // Validate images first
+                      setState(() {
+                        _profileError = _profileImage == null
+                            ? 'Please upload profile image'
+                            : null;
+                        _cnicFrontError = _cnicFrontImage == null
+                            ? 'Please upload CNIC front'
+                            : null;
+                        _cnicBackError = _cnicBackImage == null
+                            ? 'Please upload CNIC back'
+                            : null;
+                      });
+
+                      if (_profileError == null &&
+                          _cnicFrontError == null &&
+                          _cnicBackError == null) {
+                        widget.onComplete(
+                          _profileImage,
+                          _cnicFrontImage,
+                          _cnicBackImage,
+                        );
+                      } else {
+                        // Show a SnackBar prompting the user
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Please upload missing images'),
+                            backgroundColor: Colors.redAccent,
+                          ),
+                        );
+                      }
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xff5a7a8f),
                 foregroundColor: Colors.white,
@@ -342,10 +518,22 @@ class _RegisterStep2State extends State<RegisterStep2> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
-                'Register',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
+              child: (widget.isLoading)
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      'Register',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 16),

@@ -1,3 +1,10 @@
+
+# Flutter Launcher Icons configuration
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo.png"
+  remove_alpha_ios: true
 name: tenantapp_flutter
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
@@ -41,10 +48,16 @@ dependencies:
   firebase_core: ^3.8.1
   firebase_auth: ^5.3.3
   cloud_firestore: ^5.5.2
+  cloud_functions: ^5.2.2
+  firebase_storage: ^12.3.5
+  flutter_stripe: ^12.1.1
+  http: ^1.2.2
+  crypto: ^3.0.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.13.1
  
 
   # The "flutter_lints" package below contains a set of recommended lints to

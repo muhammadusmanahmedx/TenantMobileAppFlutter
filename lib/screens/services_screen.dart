@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../services/ticket_cache_service.dart';
+
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
 
@@ -10,12 +12,15 @@ class ServicesScreen extends StatefulWidget {
 }
 
 class _ServicesScreenState extends State<ServicesScreen> {
+  final TicketCacheService _ticketCache = TicketCacheService();
+  late List<Map<String, dynamic>> _tickets;
+  VoidCallback? _ticketListener;
   final List<Map<String, dynamic>> _services = [
     {'label': 'Electrician', 'icon': Icons.electrical_services},
-    {'label': 'Room Cleaning', 'icon': Icons.cleaning_services},
+    {'label': 'Cleaning', 'icon': Icons.cleaning_services},
     {'label': 'Carpenter', 'icon': Icons.handyman},
     {'label': 'Internet', 'icon': Icons.wifi},
-    {'label': 'Plumber', 'icon': Icons.plumbing},
+    {'label': 'Plumber', 'icon': Icons.plumbing}, 
     {'label': 'Laundry', 'icon': Icons.local_laundry_service},
     {'label': 'Security', 'icon': Icons.security},
     {'label': 'Transport', 'icon': Icons.directions_bus},
@@ -23,61 +28,32 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   int? _selectedService;
   final TextEditingController _detailsController = TextEditingController();
-  final List<Map<String, dynamic>> _tickets = [
-    {
-      'service': 'Electrician',
-      'details': 'Room light not working',
-      'id': 'T12345',
-      'generatedOn': DateTime.now().subtract(const Duration(days: 2)),
-      'expectedBy': DateTime.now().subtract(const Duration(days: 1)),
-      'status': 'Completed',
-      'responseDetails':
-          'Fixed the issue with the wiring. Replaced the faulty switch.',
-      'feedbackRating': 0,
-      'feedback': '',
-      'hasReviewed': false,
-    },
-    {
-      'service': 'Plumber',
-      'details': 'Bathroom tap leaking',
-      'id': 'T12346',
-      'generatedOn': DateTime.now().subtract(const Duration(days: 3)),
-      'expectedBy': DateTime.now().subtract(const Duration(days: 2)),
-      'status': 'Completed',
-      'responseDetails': 'Replaced the tap washer and fixed the leak.',
-      'feedbackRating': 5,
-      'feedback': 'Excellent service! Very professional and quick.',
-      'hasReviewed': true,
-    },
-    {
-      'service': 'Room Cleaning',
-      'details': 'Weekly room cleaning',
-      'id': 'T12347',
-      'generatedOn': DateTime.now().subtract(const Duration(days: 1)),
-      'expectedBy': DateTime.now(),
-      'status': 'Pending',
-      'responseDetails': '',
-      'feedbackRating': 0,
-      'feedback': '',
-      'hasReviewed': false,
-    },
-    {
-      'service': 'Internet',
-      'details': 'WiFi not working in room 205',
-      'id': 'T12348',
-      'generatedOn': DateTime.now().subtract(const Duration(days: 4)),
-      'expectedBy': DateTime.now().subtract(const Duration(days: 3)),
-      'status': 'Completed',
-      'responseDetails': 'Router was rebooted and connection restored.',
-      'feedbackRating': 0,
-      'feedback': '',
-      'hasReviewed': false,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _ticketCache.initialize();
+    _tickets = List.from(_ticketCache.tickets);
+    _ticketListener = () {
+      if (!mounted) return;
+      setState(() {
+        _tickets = List.from(_ticketCache.tickets);
+      });
+    };
+    _ticketCache.ticketsNotifier.addListener(_ticketListener!);
+  }
+
+  @override
+  void dispose() {
+    if (_ticketListener != null) {
+      _ticketCache.ticketsNotifier.removeListener(_ticketListener!);
+    }
+    _detailsController.dispose();
+    super.dispose();
+  }
 
   Future<void> _generateTicket() async {
     if (_selectedService == null) return;
-    
+
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -88,7 +64,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
     final now = DateTime.now();
     final ticketId = 'T${now.millisecondsSinceEpoch % 100000}';
-    
+
     final ticket = {
       'service': _services[_selectedService!]['label'],
       'details': _detailsController.text,
@@ -107,20 +83,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
     try {
       // Save ticket to Firestore
       await FirebaseFirestore.instance.collection('tickets').add(ticket);
-      
-      setState(() {
-        _tickets.insert(0, ticket);
-      });
+
       _detailsController.clear();
       setState(() => _selectedService = null);
-      
+
+      // Stream will automatically update the list
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ticket Generated Successfully')),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error generating ticket: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error generating ticket: $e')));
     }
   }
 
@@ -183,8 +158,27 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff003d5c),
                   ),
-                  onPressed: () {
+                  onPressed: () async {
                     if (rating > 0) {
+                      final ticket = _tickets[ticketIndex];
+                      final isDemo = ticket['isDemo'] ?? false;
+
+                      // Update Firestore if not a demo ticket
+                      if (!isDemo && ticket['docId'] != null) {
+                        try {
+                          await FirebaseFirestore.instance
+                              .collection('tickets')
+                              .doc(ticket['docId'])
+                              .update({
+                                'feedbackRating': rating,
+                                'feedback': feedbackController.text,
+                                'hasReviewed': true,
+                              });
+                        } catch (e) {
+                          print('Error updating review: $e');
+                        }
+                      }
+
                       setState(() {
                         _tickets[ticketIndex]['feedbackRating'] = rating;
                         _tickets[ticketIndex]['feedback'] =
@@ -252,73 +246,79 @@ class _ServicesScreenState extends State<ServicesScreen> {
       ),
       body: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 100.0),
+          padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 150.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  childAspectRatio: 0.8,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemCount: _services.length,
-                itemBuilder: (context, i) {
-                  final selected = _selectedService == i;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedService = i),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? const Color(0xff003d5c)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black12, blurRadius: 6),
-                        ],
-                        border: Border.all(
-                          color: selected
-                              ? const Color(0xff003d5c)
-                              : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 4,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            (_services[i]['icon'] is IconData &&
-                                    _services[i]['icon'] != null)
-                                ? _services[i]['icon'] as IconData
-                                : Icons.miscellaneous_services,
-                            size: 32,
-                            color: selected
-                                ? Colors.white
-                                : const Color(0xff003d5c),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _services[i]['label'],
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const columns = 4;
+                  const spacing = 12.0;
+                  final availableWidth = constraints.maxWidth;
+                  final itemWidth =
+                      (availableWidth - (spacing * (columns - 1))) / columns;
+
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: List.generate(_services.length, (i) {
+                      final selected = _selectedService == i;
+                      return SizedBox(
+                        width: itemWidth,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _selectedService = i),
+                          child: Container(
+                            decoration: BoxDecoration(
                               color: selected
-                                  ? Colors.white
-                                  : const Color(0xff003d5c),
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                                  ? const Color(0xff003d5c)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black12, blurRadius: 6),
+                              ],
+                              border: Border.all(
+                                color: selected
+                                    ? const Color(0xff003d5c)
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 4,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  (_services[i]['icon'] is IconData &&
+                                          _services[i]['icon'] != null)
+                                      ? _services[i]['icon'] as IconData
+                                      : Icons.miscellaneous_services,
+                                  size: 32,
+                                  color: selected
+                                      ? Colors.white
+                                      : const Color(0xff003d5c),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _services[i]['label'],
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: selected
+                                        ? Colors.white
+                                        : const Color(0xff003d5c),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    }),
                   );
                 },
               ),
@@ -369,17 +369,31 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              ..._tickets
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => _TicketCard(
-                      ticket: entry.value,
-                      ticketIndex: entry.key,
-                      onReview: _showReviewDialog,
+              if (_tickets.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20.0),
+                    child: Text(
+                      'No tickets generated yet',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 14,
+                      ),
                     ),
-                  )
-                  .toList(),
+                  ),
+                )
+              else
+                ..._tickets
+                    .asMap()
+                    .entries
+                    .map(
+                      (entry) => _TicketCard(
+                        ticket: entry.value,
+                        ticketIndex: entry.key,
+                        onReview: _showReviewDialog,
+                      ),
+                    )
+                    .toList(),
             ],
           ),
         ),

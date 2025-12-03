@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 
+import '../services/data_cache_service.dart';
+import '../services/ticket_cache_service.dart';
+
 class MainLayout extends StatefulWidget {
   final Widget child;
   final int selectedIndex;
-  
+
   const MainLayout({
-    super.key, 
+    super.key,
     required this.child,
     required this.selectedIndex,
   });
@@ -16,15 +19,19 @@ class MainLayout extends StatefulWidget {
 }
 
 class _MainLayoutState extends State<MainLayout> {
+  final DataCacheService _cache = DataCacheService();
+  final TicketCacheService _ticketCache = TicketCacheService();
+
+  @override
+  void initState() {
+    super.initState();
+    _cache.preloadAllData();
+    _ticketCache.initialize();
+  }
+
   void _navigateToScreen(int index) {
-    final routes = [
-      '/services',
-      '/chat',
-      '/home',
-      '/mess',
-      '/payment',
-    ];
-    
+    final routes = ['/services', '/chat', '/home', '/mess', '/payment'];
+
     if (index != widget.selectedIndex) {
       Navigator.of(context).pushReplacementNamed(
         routes[index],

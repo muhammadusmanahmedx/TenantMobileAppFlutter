@@ -1,8 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-class HostelCardScreen extends StatelessWidget {
-  const HostelCardScreen({super.key});
+class HostelCardScreen extends StatefulWidget {
+  final Map<String, dynamic>? userData;
+  final String? hostelName;
+
+  const HostelCardScreen({super.key, this.userData, this.hostelName});
+
+  @override
+  State<HostelCardScreen> createState() => _HostelCardScreenState();
+}
+
+class _HostelCardScreenState extends State<HostelCardScreen> {
+  Map<String, dynamic>? _userData;
+  String? _hostelName;
+  String? _roomId;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Use passed data if available, otherwise fetch
+    if (widget.userData != null) {
+      _userData = widget.userData;
+      _hostelName = widget.hostelName;
+      _roomId = _userData?['roomId'];
+    } else {
+      _fetchUserData();
+    }
+  }
+
+  Future<void> _fetchUserData() async {
+    setState(() {
+      _loading = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        // Fetch user data
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+
+        if (userDoc.exists) {
+          _userData = userDoc.data();
+          _roomId = _userData?['roomId'];
+
+          // Fetch hostel name in parallel if hostelId exists
+          if (_userData?['hostelId'] != null) {
+            final hostelDoc = await FirebaseFirestore.instance
+                .collection('hostels')
+                .doc(_userData!['hostelId'])
+                .get();
+            if (hostelDoc.exists) {
+              _hostelName = hostelDoc.data()?['name'];
+            }
+          }
+        }
+      }
+    } catch (e) {
+      print('Error fetching user data: $e');
+    }
+
+    setState(() {
+      _loading = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,8 +89,8 @@ class HostelCardScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back, color: Color(0xff003d5c)),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Column(
-          children: const [
+        title: const Column(
+          children: [
             Text(
               'Identity',
               style: TextStyle(
@@ -139,18 +206,42 @@ class HostelCardScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: CircleAvatar(
-                              radius: 52,
-                              backgroundImage: NetworkImage(
-                                'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300',
-                              ),
-                              backgroundColor: Colors.grey.shade300,
-                            ),
+                            child:
+                                FutureBuilder<
+                                  DocumentSnapshot<Map<String, dynamic>>
+                                >(
+                                  future: FirebaseFirestore.instance
+                                      .collection('users')
+                                      .doc(
+                                        FirebaseAuth.instance.currentUser?.uid,
+                                      )
+                                      .get(),
+                                  builder: (context, snapshot) {
+                                    final profileImageUrl =
+                                        snapshot.data!
+                                            .data()?['profileImageUrl'] ??
+                                        '';
+                                    return CircleAvatar(
+                                      radius: 52,
+                                      backgroundImage:
+                                          profileImageUrl.isNotEmpty
+                                          ? NetworkImage(profileImageUrl)
+                                          : null,
+                                      backgroundColor: Colors.grey.shade300,
+                                      child: profileImageUrl.isEmpty
+                                          ? const Icon(
+                                              Icons.person,
+                                              color: Colors.white,
+                                            )
+                                          : null,
+                                    );
+                                  },
+                                ),
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Usman',
-                            style: TextStyle(
+                          Text(
+                            _userData?['name'] ?? 'User',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                               fontSize: 26,
@@ -166,9 +257,9 @@ class HostelCardScreen extends StatelessWidget {
                               color: Colors.white.withOpacity(0.2),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
-                              'Comsats University Islamabad',
-                              style: TextStyle(
+                            child: Text(
+                              _userData?['university'] ?? 'University',
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -184,60 +275,66 @@ class HostelCardScreen extends StatelessWidget {
                               color: Colors.white.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: Column(
-                              children: [
-                                _buildInfoRow(
-                                  Icons.credit_card,
-                                  'Hostel ID',
-                                  'PH-123',
-                                ),
-                                const Divider(
-                                  color: Colors.white24,
-                                  height: 20,
-                                ),
-                                _buildInfoRow(
-                                  Icons.home,
-                                  'Hostel',
-                                  'Punjab Hostel',
-                                ),
-                                const Divider(
-                                  color: Colors.white24,
-                                  height: 20,
-                                ),
-                                _buildInfoRow(
-                                  Icons.door_front_door,
-                                  'Room No.',
-                                  'A1',
-                                ),
-                                const Divider(
-                                  color: Colors.white24,
-                                  height: 20,
-                                ),
-                                _buildInfoRow(
-                                  Icons.phone,
-                                  'Contact',
-                                  '1234XXXXXX',
-                                ),
-                                const Divider(
-                                  color: Colors.white24,
-                                  height: 20,
-                                ),
-                                _buildInfoRow(
-                                  Icons.badge,
-                                  'Roll No.',
-                                  'FA22-BSE-032',
-                                ),
-                                const Divider(
-                                  color: Colors.white24,
-                                  height: 20,
-                                ),
-                                _buildInfoRow(
-                                  Icons.calendar_today,
-                                  'Date of Birth',
-                                  '25/XX/XXXX',
-                                ),
-                              ],
-                            ),
+                            child: _loading
+                                ? const Center(
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Column(
+                                    children: [
+                                      _buildInfoRow(
+                                        Icons.credit_card,
+                                        'Personal ID',
+                                        _userData?['personalId'] ?? 'N/A',
+                                      ),
+                                      const Divider(
+                                        color: Colors.white24,
+                                        height: 20,
+                                      ),
+                                      _buildInfoRow(
+                                        Icons.home,
+                                        'Hostel',
+                                        _hostelName ?? 'N/A',
+                                      ),
+                                      const Divider(
+                                        color: Colors.white24,
+                                        height: 20,
+                                      ),
+                                      _buildInfoRow(
+                                        Icons.door_front_door,
+                                        'Room No.',
+                                        _roomId ?? 'N/A',
+                                      ),
+                                      const Divider(
+                                        color: Colors.white24,
+                                        height: 20,
+                                      ),
+                                      _buildInfoRow(
+                                        Icons.phone,
+                                        'Contact',
+                                        _userData?['contact'] ?? 'N/A',
+                                      ),
+                                      const Divider(
+                                        color: Colors.white24,
+                                        height: 20,
+                                      ),
+                                      _buildInfoRow(
+                                        Icons.badge,
+                                        'Roll No.',
+                                        _userData?['rollNo'] ?? 'N/A',
+                                      ),
+                                      const Divider(
+                                        color: Colors.white24,
+                                        height: 20,
+                                      ),
+                                      _buildInfoRow(
+                                        Icons.calendar_today,
+                                        'Date of Birth',
+                                        _userData?['dob'] ?? 'N/A',
+                                      ),
+                                    ],
+                                  ),
                           ),
                           const SizedBox(height: 24),
 
@@ -280,57 +377,6 @@ class HostelCardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Action Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.print, size: 20),
-                      label: const Text(
-                        'Print Card',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xff003d5c),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.share, size: 20),
-                      label: const Text(
-                        'Share',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xff26a69a),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
